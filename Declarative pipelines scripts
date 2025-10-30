@@ -1,0 +1,806 @@
+***********************LINKS***************************
+https://www.encora.com/insights/execute-builds-automatically-with-github
+
+
+pipeline {
+	agent any 
+	stages {
+		stage('Build'){ 
+			steps {
+				echo "Build successfully"
+			}
+		}
+		stage('Test'){ 
+			steps {
+				echo "Test successfully"
+			}
+		}
+		stage('Deploy'){ 
+			steps{
+				echo "Deploy successfully"
+			}
+		}
+	}
+}
+
+
+
+pipeline {
+	agent any 
+	stages {
+		stage('Clone Utils'){ 
+			steps {
+				git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/oneload-billpayment-utils'
+				sh 'echo "Cloned successfully"'
+				sh 'pwd'
+			}
+		}
+		stage('Build Utils Service'){ 
+			steps {
+				sh "mvn clean install"
+				sh 'echo "Build successfully"'
+			}
+		}
+		stage('Clone Nadra-Integration-Service'){
+			steps {
+			    sh 'mkdir -p /var/lib/jenkins/workspace/nadra-integration-service'
+			    	dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+		        		git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/nadra-integration-service'
+		        		sh 'echo "Cloned successfully"'
+		        		sh 'pwd'
+		        	}
+			}
+		}
+		stage('Deploy'){ 
+			steps{
+				echo "Deploy successfully"
+			}
+		}
+	}
+}
+
+## cloning tow seperate repos. working fine
+
+pipeline {
+	agent any 
+	stages {
+		stage('Clone Utils'){ 
+			steps {
+				sh 'mkdir -p /var/lib/jenkins/workspace/oneload-billpayment-utils'
+				dir ('/var/lib/jenkins/workspace/oneload-billpayment-utils') { 
+				git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/oneload-billpayment-utils'
+				sh 'echo "Oneload Utils Cloned successfully"'
+				sh 'pwd'
+				}
+			}
+		}
+		stage('Clone Nadra-Integration-Service'){
+			steps {
+			    	dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+		        		git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/nadra-integration-service'
+		        		sh 'echo "Nadra integration Cloned successfully"'
+		        		sh 'pwd'
+		        	}
+			}
+		}
+		stage('Build Utils Service'){ 
+			steps {
+				dir ('/var/lib/jenkins/workspace/oneload-billpayment-utils') {
+					sh "mvn clean install -Dmaven.test.skip=true"
+					sh 'echo "Oneload Utills Build successfully"'
+				}
+			}
+		}
+		stage('Copy Utills into Nadra'){
+			steps {
+				sh 'cp /var/lib/jenkins/workspace/oneload-billpayment-utils/target/*.jar /var/lib/jenkins/workspace/nadra-integration-service/lib/'
+				sh 'echo "Oneload-Utills Copied successfully"'
+			}
+		}
+		stage('Build Nadra Integration'){
+			steps {
+				dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+					sh "mvn clean install -Dmaven.test.skip=true"
+					sh 'echo "Nadra Integraion Build successfully"'
+				}
+			}
+		}
+		stage('Deploy'){ 
+			steps{
+				echo "Deploy successfully"
+			}
+		}
+	}
+}
+
+
+
+# clone 2 different repos /multiple branches. make build and copy to remot server
+
+pipeline {
+	agent any 
+	stages {
+		stage('Clone Utils'){ 
+			steps {
+				sh 'mkdir -p /var/lib/jenkins/workspace/oneload-billpayment-utils'
+				dir ('/var/lib/jenkins/workspace/oneload-billpayment-utils') { 
+				git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/oneload-billpayment-utils'
+				sh 'echo "Oneload Utils Cloned successfully"'
+				sh 'pwd'
+				}
+			}
+		}
+		stage('Clone Nadra-Integration-Service'){
+			steps {
+			    	dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+		        		git credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/nadra-integration-service'
+		        		sh 'echo "Nadra integration Cloned successfully"'
+		        		sh 'pwd'
+		        	}
+			}
+		}
+		stage('Build Utils Service'){ 
+			steps {
+				dir ('/var/lib/jenkins/workspace/oneload-billpayment-utils') {
+				    sh 'sed -i \'s/prod/qa/\' /var/lib/jenkins/workspace/oneload-billpayment-utils/src/main/resources/application.yml'
+					sh "mvn clean install -Dmaven.test.skip=true"
+					sh 'echo "Oneload Utills Build successfully"'
+				}
+			}
+		}
+		stage('Copy Utills into Nadra'){
+			steps {
+				sh 'cp /var/lib/jenkins/workspace/oneload-billpayment-utils/target/*.jar /var/lib/jenkins/workspace/nadra-integration-service/lib/'
+				sh 'echo "Oneload-Utills Copied successfully"'
+			}
+		}
+		stage('Build Nadra Integration'){
+			steps {
+				dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+				    sh 'sed -i \'s/prod/qa/\' /var/lib/jenkins/workspace/nadra-integration-service/src/main/resources/application.properties'
+					sh "mvn clean install -Dmaven.test.skip=true"
+					sh 'echo "Nadra Integraion Build successfully"'
+				}
+			}
+		}
+        stage('Copy to Remot'){ 
+            steps{
+                dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+                        sshPublisher(
+                            publishers: [
+                                sshPublisherDesc(
+                                    configName: 'OL-QA2-71', 
+                                    transfers: [
+                                        sshTransfer(
+                                            cleanRemote: false, 
+                                            excludes: '', 
+                                            execCommand: '', 
+                                            execTimeout: 120000, 
+                                            flatten: false, 
+                                            makeEmptyDirs: false, 
+                                            noDefaultExcludes: false, 
+                                            patternSeparator: '[, ]+', 
+                                            remoteDirectory: '.', 
+                                            remoteDirectorySDF: false, 
+                                        removePrefix: 'target', 
+                                        sourceFiles: 'target/nadra-integration-service.jar')], 
+                                        usePromotionTimestamp: false, 
+                                        useWorkspaceInPromotion: false, 
+                                        verbose: false
+                                )
+                            ]
+                        )
+                    echo "Deploy successfully"
+                }
+            }
+        }
+        stage('Copy to Remot'){ 
+            steps{
+                dir ('/var/lib/jenkins/workspace/nadra-integration-service') {
+                        sshPublisher(
+                            publishers: [
+                                sshPublisherDesc(
+                                    configName: 'OL-QA2-71', 
+                                    transfers: [
+                                        sshTransfer(
+                                            cleanRemote: false, 
+                                            excludes: '', 
+                                            execCommand: '', 
+                                            execTimeout: 120000, 
+                                            flatten: false, 
+                                            makeEmptyDirs: false, 
+                                            noDefaultExcludes: false, 
+                                            patternSeparator: '[, ]+', 
+                                            remoteDirectory: '.', 
+                                            remoteDirectorySDF: false, 
+                                        removePrefix: 'target', 
+                                        sourceFiles: 'target/nadra-integration-service.jar')], 
+                                        usePromotionTimestamp: false, 
+                                        useWorkspaceInPromotion: false, 
+                                        verbose: false
+                                )
+                            ]
+                        )
+                    echo "Deploy successfully"
+                }
+            }
+        }
+	}
+}
+
+
+#check out multiple tags of multiple branch
+
+pipeline {
+    agent any
+    parameters {
+        gitParameter name: 'BRANCH_A', 
+                     type: 'PT_BRANCH',
+                     defaultValue: 'master',
+                     useRepository: '.*emoney-utils'
+        gitParameter name: 'BRANCH_B', 
+                     type: 'PT_BRANCH',
+                     defaultValue: 'master',
+                     useRepository: '.*easypaisa-integration-service'
+    }
+
+    stages {
+        stage('Checkout code of emoney-utils') {
+            steps {
+                dir ('/var/lib/jenkins/workspace/multiSCMpipeline'){
+                echo "This is tag2 '${params.BRANCH_A}'"
+                checkout([$class: 'GitSCM',
+                          branches: [[name: "${params.BRANCH_A}"]],
+                          doGenerateSubmoduleConfigurations: false,
+                          extensions: [],
+                          gitTool: 'Default',
+                          submoduleCfg: [],
+                          userRemoteConfigs: [[credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/emoney-utils']]
+                    ])
+                sh "mvn clean install -Dmaven.test.skip=true"
+                sh 'echo "emoney-utils Build successfully"'
+                sh 'cp target/*.jar ../easypaisa-integration-service/lib/'
+                }
+                
+            }
+        }
+        stage('Checkout code of easypaisa-integration-service') {
+            steps {
+                dir ('/var/lib/jenkins/workspace/easypaisa-integration-service'){
+                echo "This is tag2 '${params.BRANCH_B}'"
+                checkout([$class: 'GitSCM',
+                          branches: [[name: "${params.BRANCH_B}"]],
+                          doGenerateSubmoduleConfigurations: false,
+                          extensions: [],
+                          gitTool: 'Default',
+                          submoduleCfg: [],
+                          userRemoteConfigs: [[credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/easypaisa-integration-service']]
+                ])
+                sh "mvn clean install -Dmaven.test.skip=true"
+                sh 'echo "easypaisa-integration-service Build successfully"'
+                }
+                
+            }
+        }
+    }
+}
+
+
+#ssh agent
+#how ssh agent works
+#go to credentials manager of jenkins, add new credentials, select username with private key, enter the private key of jenkins server
+Following is the syntax
+				    sshagent(['ol-qa1-34p']) {
+                        sh 'scp  -o StrictHostKeyChecking=no target/kuunda-loan-service-0.0.1-SNAPSHOT.jar munawar@10.100.79.34:/home/munawar/ '
+                    }
+
+
+pipeline {
+	agent any
+	stages {
+		stage('Build'){
+		    steps{
+				script {
+                        sh """ssh -T -i /home/munawar/.ssh/id_rsa munawar@10.100.79.71 << EOF 
+                        pwd
+                        /home/munawar/test.sh
+                        hostname
+                        ls
+                        pwd
+                        #cp "/var/"remot.sh /tmp
+                        cd /tmp/
+                        pwd
+                        ls
+                        df -h
+                        exit
+                        EOF"""
+                    }
+		    }
+		}
+	}
+}
+
+
+
+
+
+## if else conditions
+
+pipeline {
+    agent any
+    stages {
+        stage('Example') {
+            steps {
+                echo 'Hello World'
+
+                script {
+                    def browsers = 'test'
+                    if (browsers = 'hello'){
+                    	echo "wrong paramere"
+                    }
+                    else {
+                    	echo "right parameter"
+                    }
+
+                }
+            }
+        }
+    }
+}
+
+
+#Parameters in jenkins
+pipeline {
+	agent any
+	environment {
+	    VERSION = '1.3.0'
+	    BROWSER = 'Hellp'
+	}
+	parameters {
+	choice (name: 'VERSION', choices: ['1.1.0','1.2.0','1.3.0'], description: '')
+	    }
+	stages {
+		stage('Build1'){
+		    when {
+		        params.VERSION == '1.1.0'
+		    }
+		    steps{
+		        echo "This is stage 1"
+		    }
+		}
+		stage('Build'){
+		    steps{
+		        echo "This is stage 2 "
+		    }
+		}
+	}
+}
+
+#All branches are listed as parameter
+pipeline {
+	agent any
+	environment {
+	    VERSION = '1.3.0'
+	    BROWSER = 'Hellp'
+	}
+	parameters {
+	gitParameter branchFilter: 'origin.*/(.*)', defaultValue: 'master', name: 'BRANCH', type: 'PT_BRANCH'
+	    }
+	stages {
+		stage('Build1'){
+		    steps{
+		        git branch: "${params.BRANCH}", credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/oneload-billpayment-utils'
+		        echo "This is stage 1 '${params.BRANCH}'"
+		    }
+		}
+	}
+}
+
+#All branches and tags are listed as parameter
+pipeline {
+    agent any
+    parameters {
+        gitParameter name: 'TAG',
+                     type: 'PT_BRANCH_TAG',
+                     defaultValue: 'master'
+    }
+    stages {
+        stage('Example') {
+            steps {
+                checkout([$class: 'GitSCM',
+                          branches: [[name: "${params.TAG}"]],
+                          doGenerateSubmoduleConfigurations: false,
+                          extensions: [],
+                          gitTool: 'Default',
+                          submoduleCfg: [],
+                          userRemoteConfigs: [[credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/oneload-billpayment-utils']]
+                        ])
+                echo "This is stage 1 '${params.TAG}'"
+            }
+        }
+        
+    }
+}
+
+https://plugins.jenkins.io/git-parameter/
+# show tags and branches and run the build on specific environment
+pipeline {
+    agent any
+    parameters {
+        gitParameter name: 'TAG',
+                     type: 'PT_BRANCH_TAG',
+                     defaultValue: 'master'
+         choice (name: 'ENVIRONMENTS', choices: ['QA-1','QA-2','UAT'], description: '')
+    }
+    stages {
+        stage('QA-1') {
+            when {
+                // Only say hello if a "greeting" is requested
+                expression { params.ENVIRONMENTS == 'QA-1' }
+            }
+            steps {
+                echo "You have selected QA-1 parameter"
+                //cleanWs()
+                checkout([$class: 'GitSCM',
+                          branches: [[name: "${params.TAG}"]],
+                          doGenerateSubmoduleConfigurations: false,
+                          extensions: [],
+                          gitTool: 'Default',
+                          submoduleCfg: [],
+                          userRemoteConfigs: [[credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/kuunda-loan-service']]
+                        ])
+                echo "This is stage 1 '${params.TAG}'"
+                echo "This is stage 1 '${params.ENVIRONMENTS}'"
+              
+            }
+        }
+              stage('QA-2') {
+            when {
+                // Only say hello if a "greeting" is requested
+                expression { params.ENVIRONMENTS == 'QA-2' }
+            }
+            steps {
+                echo "You have selected QA-2 parameter"
+                cleanWs()
+                checkout([$class: 'GitSCM',
+                          branches: [[name: "${params.TAG}"]],
+                          doGenerateSubmoduleConfigurations: false,
+                          extensions: [],
+                          gitTool: 'Default',
+                          submoduleCfg: [],
+                          userRemoteConfigs: [[credentialsId: '7854723c-c8e3-4694-933c-0fd3535d1c6b', url: 'https://tfs.systemsltd.com:8080/tfs/SL-DBU/EPS/_git/kuunda-loan-service']]
+                        ])
+                echo "This is stage 1 '${params.TAG}'"
+                echo "This is stage 1 '${params.ENVIRONMENTS}'"
+              
+            }
+        }
+        
+    }
+}
+
+
+#get job name and make decision on behalf of job
+pipeline {
+    agent any
+    stages {
+        stage('Example') {
+            steps {
+                echo 'Hello World'
+
+                script {
+                    def jobName = env.JOB_NAME
+                    if (jobName == 'Script1'){
+                    	echo "You are running: $jobName"
+                    }
+                    else {
+                    	echo "you are running: $jobName"
+                    }
+
+                }
+            }
+        }
+    }
+}
+
+pipeline {
+    agent any
+    stages {
+        stage('Example') {
+            steps {
+                echo 'Hello World'
+
+                script {
+                    #def jobName = env.JOB_NAME
+                    def jobName = 'Scripts1'
+                    if (jobName == 'Scripts'){
+                    	echo "You are running first job"
+                    }
+                    else if (jobName == 'Scripts1') {
+                    	echo "you are rinning second job"
+                    }
+                    else {
+                    	echo "you are running third job"
+                    }
+
+                }
+            }
+        }
+    }
+}
+
+#execute commands on remote server successfuly
+pipeline {
+	agent any
+	stages {
+		stage('Build'){
+			failFast true
+		    steps{
+				script {
+                        sh ''' sshpass -p "Onezapp!.068" ssh -T  munawar@10.100.79.71 << EOF 
+                        pwd
+                        ls
+                        hostname
+                        #P_ID=$(ps -ef |grep java |grep ofs-config-server.jar |awk '{print $2}')
+                        #echo Onezapp!.068  | sudo -S kill -9 $P_ID
+                        cd /opt/oneload/microservice_build/deployed_jars/ofs-config-server/
+                        pwd
+                        ls
+                        #NAME=(*.jar)
+                        echo Onezapp!.068  | sudo -S /bin/bash start.sh
+                        exit
+                        EOF'''
+                    }
+		    }
+		}
+	}
+}
+
+
+#execute commands on remote server successfuly with conditions
+pipeline {
+	agent any
+	environment {
+	    VERSION = '1.3.0'
+	    BROWSER = 'Hellp'
+	}
+	stages {
+		stage('Build'){
+		    steps{
+                        sh ''' 
+                        sshpass -p "Oneload!.068" ssh -T  munawar@10.100.79.71 << EOF 
+                        pwd
+                        ls
+                        hostname
+                        pwd
+                        ls
+                        LOGS="Hello"
+                        echo "From console: "$LOGS
+                        TESTING = 'Hello'
+                        if [ ${BROWSER} == 'Hellp' ];then
+                        	echo "You are in if condition"
+                        else 
+                        	echo "You are in else condition "
+                        fi
+                        #echo "Your version is: ${VERSION}"
+                        exit
+                        EOF'''
+             
+		    }
+		}
+	}
+}
+
+
+
+pipeline {
+	agent any
+	stages {
+		stage('Build'){
+		    steps{
+                        sh ''' 
+                        sshpass -p "Oneload!.068" ssh -T  munawar@10.100.79.71 << EOF 
+                        cd /opt/oneload/microservice_build/deployed_jars/kuunda-loan-gateway-service/
+                        /usr/bin/nohup ./start.sh 
+                        #echo "Your version is: ${VERSION}"
+                        exit
+                        EOF'''
+             
+		    }
+		}
+	}
+}
+
+
+
+pipeline {
+	agent any
+	stages {
+		stage('Build'){
+		    steps{
+				script {
+                        sh ''' sshpass -p "Oneload!.068" ssh -T  munawar@10.100.79.64 << EOF 
+                        pwd
+                        ls
+                        hostname
+                        cd /opt/test/onezapp/microservice_build/deployed_jars/user-management-service
+                        echo Oneload!.068  | sudo -S /usr/bin/docker-compose down >>nohup.out
+                        sleep 10
+                        echo Oneload!.068  | sudo -S /usr/bin/docker-compose up -d
+                        exit
+                        EOF'''
+                    }
+		    }
+		}
+	}
+}
+
+
+pipeline {
+	agent any
+	stages {
+		stage('Build'){
+		    steps{
+				script {
+                        sh ''' sshpass -p "Oneload!.068" ssh -T  munawar@10.100.79.64 << EOF 
+                        set -xe
+                        pwd
+                        ls
+                        hostname
+                        cd /opt/test/onezapp/microservice_build/deployed_jars/user-management-service
+                        echo Oneload!.068  | sudo -S /bin/bash /opt/test/onezapp/microservice_build/deployed_jars/user-management-service/start.sh
+                        exit
+                        EOF'''
+                    }
+		    }
+		}
+	}
+}
+
+
+
+
+pipeline {
+    agent any
+    environment {
+        BUILD_COMPLETE = false
+    }
+    stages {
+        stage('Build') {
+            failFast true
+            parallel {
+                stage('Building') {
+                    steps {
+                        
+                        sh "date  |  tee output.log"
+
+                        sh '! grep "Hello" output.log'
+
+                        script {
+                            BUILD_COMPLETE = true
+                        }
+                    }
+                }
+ 
+            }
+        }
+    }
+}
+
+
+
+pipeline {
+    agent any
+    environment {
+        BUILD_COMPLETE = false
+    }
+    stages {
+        stage('Build') {
+            failFast true
+            parallel {
+                stage('Building') {
+                    steps {
+                        sh 'pwd'
+                        sh "./r1.sh | tee nohup.out"
+                        sh ' grep "10.100.79.64:9093->9093" nohup.out'
+
+                        script {
+                            BUILD_COMPLETE = true
+                        }
+                    }
+                }
+ 
+            }
+        }
+    }
+}
+
+
+#!/bin/bash
+VAR1="hello"
+#VAR2=$(cp /home/munawar/scripts/t1.txt /home/munawar/)
+
+
+sshpass -p Oneload!.068 ssh -T munawar@10.100.79.64 << 'EOF'
+echo "Switching to remote server"
+ID=$(ps -ef |grep java |grep  packages-automation-service-1.0.jar | awk '{print $2}')
+echo ${ID}
+echo "hello"
+if [[ -n $ID  ]];
+then
+        echo "Service is running with:" ${ID}
+        cd /opt/test/onezapp/microservice_build/deployed_jars/user-management-service/
+        echo Oneload!.068 |sudo -S /bin/bash ./start.sh
+        sleep 10
+        echo Oneload!.068 |sudo -S docker container ps -a |tail -n1 |grep "user-management-service" |grep -i  "10.100.79.64:9093->9093/tcp"
+        pwd
+else
+        echo "Service is not running"
+fi
+EOF
+
+
+
+1-	nginx				: nginx/1.18.0
+2-	react version: 		: 17.0.2 
+3-	node version: 		: v14.17.0(we are using)
+4-	expresso version    
+5-	Jboss version 		: 7.1.1
+6-	tomcat version 		: 
+7-	npm 				: 6.14.13
+
+security assessment report for web app
+	security rist
+		DDO
+		Trojen
+DevOps tools
+	Nginx
+	Docker
+	nagios
+	ansible
+	Jenkins
+	Bash scripting
+	VScode
+	Mobax
+	secureCRT
+	Notepad ++
+	WinScp
+	SourceTree
+	OpenESB
+	Intellij
+	Eclips
+	Postman
+	SOAP UI
+		Anti Virus
+			RK hunter
+			Kalam
+
+Secure Code review by third party application
+	Sonarcube (Implementation, how it secure the code)
+
+Dependency
+
+
+
+
+
+								script {
+								currentBuild.result= 'FAILURE'
+
+								}
+	                            echo "Result: ${currentBuild.result}"
+
+
+
+                        if (BUILD_COMPLETE == 'true'){
+                        office365ConnectorSend webhookUrl: 'https://techvista.webhook.office.com/webhookb2/763b559d-a572-4d33-b72c-611149b9bfb7@def44f5f-0783-4b05-8f2f-dd615c5dfec4/IncomingWebhook/4ab37ad862bf4a5dbbf1e0044159cdab/85ea82b4-62ed-4ec5-b42e-a929e476f511',
+                        message: 'Application has been [deployed](testing)',
+                        status: 'Your service has been deployed Successfully',
+                        color: '#0000FF' 
+                        }
+                        else {
+                        office365ConnectorSend webhookUrl: 'https://techvista.webhook.office.com/webhookb2/763b559d-a572-4d33-b72c-611149b9bfb7@def44f5f-0783-4b05-8f2f-dd615c5dfec4/IncomingWebhook/4ab37ad862bf4a5dbbf1e0044159cdab/85ea82b4-62ed-4ec5-b42e-a929e476f511',
+                        message: 'Application has been [failed](testing)',
+                        status: 'Your service has been failed',
+                        color: '#0000FF'
+                        }

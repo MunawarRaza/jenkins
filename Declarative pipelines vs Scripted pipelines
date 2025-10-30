@@ -1,0 +1,51 @@
+Declarative pipelines
+pipeline {
+	agent any "(1)"
+	stages {
+		stage('Build'){ ("2")
+			steps {
+				// ("3")
+			}
+		}
+		stage('Test'){ ("4")
+			steps {
+				// ("5")
+			}
+		}
+		stage('Deploy') ("6")
+			steps{
+				// ("7")
+			}
+	}
+}
+
+1) Execute this pipeline or any of its stages, on any available agent
+2) Defines the Build stage.
+3) Perform some steps related to the "Build" stage.
+4) Define the "Test" stage.
+5) Perform some steps related to the "Test" stage.
+6) Define the "Deploy" stage.
+7) Perform some steps related to the "deploy" stage.
+
+Scripted pipeline syntax
+node { ("1")
+	stage('Buid'){ ("2")
+		// ("3")
+	}
+	stage('Test'){ ("4")
+		// ("5")
+	}
+	stage('Deploy'){ ("6")
+		// ("7")
+	}
+}
+
+1) Execute this pipeline or any of its stages, on any available agent
+2) Defines the "Build" stage. Stage blocks are optional in Scripted Pipeline Systax. However, implementing stage block in a Scripted Pipeline provides clear visualization of each 'stage's subset of tasks/steps in the jenkins UI
+3) Perform some steps related to the "Build" stage
+4) Define the "Test" stage.
+5) Perform some steps related to the "Test" stage
+6) Define the "Build" stage.
+7) Perform some steps related to the "Build" stage
+
+
